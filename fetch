@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Usage: ./fetch DAY   Creates src/bin/dayNN.rs from template.rs and downloads inputs/dayNN.txt.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+n=$((10#${1:?usage: ./fetch DAY}))
+day=$(printf 'day%02d' "$n")
+
+if [[ ! -f src/bin/$day.rs ]]; then
+    mkdir -p src/bin
+    cp template.rs "src/bin/$day.rs"
+    echo "created src/bin/$day.rs"
+fi
+
+input=inputs/$day.txt
+if [[ -s $input ]]; then
+    echo "$input already downloaded"
+    exit 0
+fi
+
+unlock=$(date -u -d "2026-12-$(printf '%02d' "$n") 05:00" +%s)
+if (($(date +%s) < unlock)); then
+    echo "day $n unlocks at $(date -d "@$unlock")" >&2
+    exit 1
+fi
+
+if [[ ! -s .aoc-session ]]; then
+    echo "put your adventofcode.com session cookie value in .aoc-session" >&2
+    exit 1
+fi
+
+mkdir -p inputs
+curl -sSf -A "aoc2026 personal input fetcher (curl)" \
+    -H @<(printf 'Cookie: session=%s\n' "$(tr -d '[:space:]' < .aoc-session)") \
+    "https://adventofcode.com/2026/day/$n/input" -o "$input.tmp"
+mv "$input.tmp" "$input"
+echo "saved $input ($(wc -l < "$input") lines)"
